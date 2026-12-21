@@ -1,0 +1,968 @@
+
+<title>Zeszyt do matmy</title>
+<meta name="claude:search" content="Aplikacja do nauki matematyki dla ósmoklasistów. Generuje arkusze z 8 typów zadań tekstowych, szybkie powtórki i arkusze powtórzeniowe, sprawdza odpowiedzi, zapisuje historię prób, oznaczenia gwiazdką, do powtórzenia i to umiem oraz pokazuje postępy. Wygląda jak zeszyt w kratkę. Inne nazwy: egzamin ósmoklasisty, zadania z matematyki, trener zadań.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Układ: zeszyt w kratkę, jedna kolumna zadań, dolny pasek zakładek na telefonie i górny na komputerze.
+   Kolory: atrament niebieski jako akcent, czerwony i zielony tylko dla wyniku, bursztyn dla gwiazdki. */
+:root{
+  --bg:#f2f5fa; --grid:#e0e6f1; --card:#ffffff; --ink:#1b2236; --muted:#566077; --line:#d3dbea;
+  --accent:#2747c9; --accent-ink:#ffffff; --accent-soft:#e6ecff;
+  --good:#17753f; --good-soft:#e4f5eb; --bad:#b52a2a; --bad-soft:#fdeaea;
+  --star:#b87d00; --review:#a8520a; --review-soft:#fff0df; --known:#17753f; --known-soft:#e4f5eb;
+  --font-ui:'Lexend',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --font-read:'Source Serif 4',Georgia,'Times New Roman',serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#12161f; --grid:#1a2030; --card:#1a202c; --ink:#e7ebf5; --muted:#9ea9c0; --line:#2c3548;
+    --accent:#8fa6ff; --accent-ink:#0e1530; --accent-soft:#222c52;
+    --good:#62d291; --good-soft:#173324; --bad:#ff8f8f; --bad-soft:#3a1d1f;
+    --star:#f0b63a; --review:#ffa552; --review-soft:#3a2a17; --known:#62d291; --known-soft:#173324;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#12161f; --grid:#1a2030; --card:#1a202c; --ink:#e7ebf5; --muted:#9ea9c0; --line:#2c3548;
+  --accent:#8fa6ff; --accent-ink:#0e1530; --accent-soft:#222c52;
+  --good:#62d291; --good-soft:#173324; --bad:#ff8f8f; --bad-soft:#3a1d1f;
+  --star:#f0b63a; --review:#ffa552; --review-soft:#3a2a17; --known:#62d291; --known-soft:#173324;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; background-color:var(--bg); color:var(--ink);
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:24px 24px;
+  font-family:var(--font-ui); font-size:16px; line-height:1.5;
+  padding-left:max(16px,env(safe-area-inset-left,0px)); padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-block:0 96px;
+}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--bg)}
+.shell{max-width:820px;margin:0 auto}
+button,input,select{font:inherit;color:inherit}
+a{color:var(--accent)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.muted{color:var(--muted)}
+.small{font-size:.85rem}
+
+/* nagłówek i nawigacja */
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px 0 10px}
+.brand{font-weight:700;font-size:1.2rem;letter-spacing:-.01em;color:var(--ink);text-decoration:none}
+.status{font-size:.78rem;color:var(--muted);display:flex;align-items:center;gap:6px}
+.status i{width:8px;height:8px;border-radius:50%;background:var(--good);display:inline-block}
+.status.local i{background:var(--star)}
+.status.load i{background:var(--muted)}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;
+  background:var(--card);border-top:1px solid var(--line);
+  padding:6px max(10px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(10px,env(safe-area-inset-left,0px))}
+.tabs a{display:flex;align-items:center;justify-content:center;min-height:46px;border-radius:8px;text-decoration:none;color:var(--muted);font-size:.82rem;font-weight:500;text-align:center}
+.tabs a[aria-current="page"]{background:var(--accent-soft);color:var(--accent);font-weight:700}
+@media (min-width:800px){
+  body{padding-block:0 48px}
+  .top{flex-wrap:nowrap}
+  .tabs{position:static;display:flex;gap:4px;background:transparent;border:0;padding:0;order:2}
+  .tabs a{padding:0 14px;min-height:40px;font-size:.92rem}
+  .status{order:3}
+}
+
+h1{font-size:1.5rem;line-height:1.2;margin:18px 0 6px;letter-spacing:-.01em}
+h2{font-size:1.15rem;margin:28px 0 10px}
+h3{font-size:1rem;margin:0}
+.lead{margin:0 0 18px;color:var(--muted)}
+
+/* przyciski */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 18px;border-radius:8px;border:1.5px solid var(--accent);background:var(--accent);color:var(--accent-ink);font-weight:600;cursor:pointer;text-decoration:none}
+.btn.ghost{background:transparent;color:var(--accent)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.sm{min-height:36px;padding:4px 12px;font-size:.9rem}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:4px 12px;border-radius:99px;border:1.5px solid var(--line);background:var(--card);color:var(--muted);font-size:.88rem;cursor:pointer}
+.chip[aria-pressed="true"]{font-weight:600}
+.chip.star[aria-pressed="true"]{border-color:var(--star);color:var(--star);background:var(--review-soft)}
+.chip.rev[aria-pressed="true"]{border-color:var(--review);color:var(--review);background:var(--review-soft)}
+.chip.known[aria-pressed="true"]{border-color:var(--known);color:var(--known);background:var(--known-soft)}
+
+/* strona startowa */
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.tile{display:flex;flex-direction:column;gap:4px;text-align:left;background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:16px;cursor:pointer;text-decoration:none;color:var(--ink)}
+.tile:hover{border-color:var(--accent)}
+.tile b{font-size:1.05rem}
+.tile span{color:var(--muted);font-size:.9rem}
+.tile.main{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.tile.main span{color:var(--accent-ink);opacity:.85}
+.notice{background:var(--review-soft);border:1px solid var(--review);color:var(--ink);padding:12px 14px;border-radius:8px;margin:12px 0}
+.notice.info{background:var(--accent-soft);border-color:var(--accent)}
+.cont{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--card);border:1.5px solid var(--accent);border-radius:10px;padding:14px 16px;margin:14px 0}
+
+/* arkusz */
+.pills{position:sticky;top:env(safe-area-inset-top,0px);z-index:15;display:flex;gap:6px;overflow-x:auto;padding:8px 0;margin:0 0 12px;background:var(--bg)}
+.pill{flex:0 0 auto;min-width:40px;height:40px;border-radius:8px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font-weight:600;cursor:pointer}
+.pill.ok{border-color:var(--good);background:var(--good-soft);color:var(--good)}
+.pill.no{border-color:var(--bad);background:var(--bad-soft);color:var(--bad)}
+.item{scroll-margin-top:68px;margin:0 0 16px}
+.item.d1{margin-left:18px}.item.d2{margin-left:34px}.item.d3{margin-left:46px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
+.item.d1 .card,.item.d2 .card,.item.d3 .card{border-style:dashed;border-width:1.5px}
+.chead{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.cnum{font-weight:700}
+.ctype{font-size:.8rem;color:var(--muted)}
+.task{font-family:var(--font-read);font-size:1.18rem;line-height:1.6;margin:6px 0 12px;overflow-wrap:anywhere}
+.frac{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;margin:0 .2em;font-size:.95em;line-height:1.15}
+.frac>span:first-child{border-bottom:1.5px solid currentColor;padding:0 .25em}
+.frac>span:last-child{padding:0 .25em}
+.ink{border:1.5px dashed var(--line);border-radius:8px;min-height:56px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:.82rem;margin:0 0 12px;padding:6px 10px;text-align:center}
+.fields{display:flex;flex-direction:column;gap:10px;margin-bottom:12px}
+.fld{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.fld .lbl{min-width:0;overflow-wrap:anywhere}
+.fld input,.filters input,.filters select{padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--card);min-height:42px}
+.fld input{width:120px}
+.fld input.ok{border-color:var(--good);background:var(--good-soft)}
+.fld input.no{border-color:var(--bad);background:var(--bad-soft)}
+.fracin{display:inline-flex;flex-direction:column;align-items:center;gap:3px}
+.fracin input{width:72px;text-align:center}
+.fracin hr{width:72px;margin:0;border:0;border-top:2px solid var(--ink)}
+.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.res{margin-top:12px;padding:10px 12px;border-radius:8px;border:1.5px solid}
+.res.good{border-color:var(--good);background:var(--good-soft)}
+.res.bad{border-color:var(--bad);background:var(--bad-soft)}
+.res strong.g{color:var(--good)}.res strong.b{color:var(--bad)}
+.res .corr{margin-top:4px}
+.hintmsg{min-height:0;margin-top:8px;color:var(--bad);font-size:.9rem}
+.marks{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.foot{margin:22px 0;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+
+/* raport, listy */
+.score{display:flex;gap:18px;align-items:baseline;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:12px 0 18px}
+.score .big{font-size:2rem;font-weight:700;line-height:1}
+.row{background:var(--card);border:1px solid var(--line);border-radius:10px;margin:0 0 10px;min-width:0}
+.row>summary{list-style:none;cursor:pointer;display:flex;gap:10px;align-items:flex-start;padding:12px 14px}
+.row>summary::-webkit-details-marker{display:none}
+.row>summary::before{content:"▸";color:var(--muted);flex:0 0 auto;margin-top:1px}
+.row[open]>summary::before{content:"▾"}
+.row .sum{flex:1 1 auto;min-width:0}
+.row .sum .t{font-size:.8rem;color:var(--muted)}
+.row .sum .s{font-family:var(--font-read);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .body{padding:0 14px 14px;min-width:0}
+.badge{flex:0 0 auto;font-size:.78rem;font-weight:700;padding:2px 10px;border-radius:99px;border:1.5px solid}
+.badge.g{color:var(--good);border-color:var(--good);background:var(--good-soft)}
+.badge.b{color:var(--bad);border-color:var(--bad);background:var(--bad-soft)}
+.badge.n{color:var(--muted);border-color:var(--line)}
+.dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:10px 0;font-size:.92rem}
+.dl dt{color:var(--muted)}.dl dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.tl{margin:8px 0 0;padding:0;list-style:none;font-size:.9rem}
+.tl li{display:flex;gap:10px;flex-wrap:wrap;padding:4px 0;border-top:1px solid var(--line)}
+.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px}
+.filters label{display:flex;flex-direction:column;gap:4px;font-size:.78rem;color:var(--muted);min-width:0}
+.filters input,.filters select{width:100%;color:var(--ink)}
+.filters .wide{grid-column:1/-1}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.stat b{display:block;font-size:1.6rem;line-height:1.1;font-variant-numeric:tabular-nums}
+.stat span{font-size:.82rem;color:var(--muted)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;min-width:0}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.bars{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
+.bars li{display:grid;grid-template-columns:1fr auto;gap:2px 10px;font-size:.9rem}
+.bars .tr{grid-column:1/-1;height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.bars .tr i{display:block;height:100%;background:var(--accent)}
+.chart{width:100%;height:auto;display:block}
+.chart text{fill:var(--muted);font-size:11px;font-family:var(--font-ui)}
+.chart .gl{stroke:var(--line);stroke-width:1}
+.chart .bar{fill:var(--accent)}
+.chart .ln{stroke:var(--accent);stroke-width:2.5;fill:none}
+.chart .dot{fill:var(--accent)}
+.chart .val{fill:var(--ink);font-weight:600}
+.empty{color:var(--muted);padding:14px 0}
+@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+</style>
+
+<div class="shell">
+  <header class="top">
+    <a class="brand" href="#start">Zeszyt do matmy</a>
+    <nav class="tabs" id="nav" aria-label="Główne sekcje">
+      <a href="#start" data-r="start">Start</a>
+      <a href="#zapisane" data-r="zapisane">Zapisane</a>
+      <a href="#historia" data-r="historia">Rozwiązane</a>
+      <a href="#postepy" data-r="postepy">Postępy</a>
+    </nav>
+    <span class="status load" id="status"><i></i><span>Łączenie…</span></span>
+  </header>
+  <main id="view" aria-live="polite"></main>
+</div>
+
+<!--GEN-->
+
+<script id="app">
+(function () {
+'use strict';
+
+/* ============================  NARZĘDZIA  ============================ */
+const $ = (s, r) => (r || document).querySelector(s);
+const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+/* z bazy przyjmujemy tylko ułamki w postaci span.frac, resztę znaczników usuwamy */
+const safe = h => String(h).replace(/<\/?([a-z0-9]+)[^>]*>/gi, m => (m === '</span>' || m === '<span>' || m === '<span class="frac">') ? m : '');
+const plain = h => String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const clone = o => JSON.parse(JSON.stringify(o));
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const fmtDate = ms => new Date(ms).toLocaleString('pl-PL', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const dayKey = ms => new Date(ms).toLocaleDateString('sv-SE');
+const pct = (a, b) => b ? Math.round(100 * a / b) : 0;
+
+const TOPIC = { 1:'Statystyka: średnia', 2:'Procenty: mieszanki', 3:'Procenty i proporcje', 4:'Równania: wiek', 5:'Ułamki zwykłe', 6:'Równania: punktacja', 7:'Dzielenie z resztą', 8:'Układy równań: prezent' };
+const VL = { base:'podstawowy', A:'wariant A', B:'wariant B', C:'wariant C', D:'wariant D' };
+const typeLabel = p => `${p.title} · ${VL[p.variant]}`;
+const GEN = (() => {
+ const TASKS=[{id:1,title:'Nowa średnia'},{id:2,title:'Mieszanka'},{id:3,title:'Ulubione rzeczy uczniów'},{id:4,title:'Wiek w rodzinie'},{id:5,title:'Kolekcja'},{id:6,title:'Punkty z testu'},{id:7,title:'Dzielenie z resztą'},{id:8,title:'Wspólny prezent'}];
+ const VARS=['base','A','B','C','D'];
+ const rnd=(a,b)=>Math.floor(Math.random()*(b-a+1))+a, pick=a=>a[rnd(0,a.length-1)];
+ const dec=n=>String(Number(n.toFixed(2))).replace('.',','), frac=(a,b)=>`<span class="frac"><span>${a}</span><span>${b}</span></span>`;
+ const names=[['Zosia','Ola','Maja','Kuba','Antek'],['matematyki','języka polskiego','biologii','fizyki','historii']];
+ function generate(id,v){
+  const title=TASKS[id-1].title; let html='',fields=[],ans=[],answer='',steps='',hint='';
+  const f=(label,unit='',kind='')=>fields.push({label,unit,kind});
+  const nm=pick(names[0]), subj=pick(names[1]);
+  if(id===1){
+   let n=rnd(4,9), k=rnd(1,3), old=Array.from({length:n},()=>rnd(3,5)), extra=Array.from({length:k},()=>rnd(3,6)), S=old.reduce((a,b)=>a+b,0), E=extra.reduce((a,b)=>a+b,0), s=S/n, t=(S+E)/(n+k);
+   if(v==='base'){html=`${nm} obliczył${['Kuba','Antek'].includes(nm)?'':'a'}, że średnia z ${n} ocen z ${subj} wynosi ${dec(s)}. Następnie otrzymał${['Kuba','Antek'].includes(nm)?'':'a'} jeszcze ${k} ocen: ${extra.join(', ')}. Oblicz aktualną średnią ocen.`; f('Aktualna średnia');ans=[t];}
+   else if(v==='A'){while(Math.abs(t-s)<.2){extra=Array.from({length:k},()=>rnd(4,6));E=extra.reduce((a,b)=>a+b,0);t=(S+E)/(n+k);}html=`${nm} miała średnią ${dec(s)} z ${subj}. Otrzymała jeszcze ${k} ocen: ${extra.join(', ')}. Jej średnia wynosi teraz ${dec(t)}. Ile ma teraz ocen?`;f('Liczba ocen');ans=[n+k];}
+   else if(v==='B'){html=`${nm} miała ${n} ocen z ${subj}. Otrzymała jeszcze ${k} ocen: ${extra.join(', ')}. Jej średnia wynosi teraz ${dec(t)}. Ile wynosiła poprzednia średnia?`;f('Poprzednia średnia');ans=[s];}
+   else if(v==='C'){k=Math.max(2,k);extra=Array.from({length:k-1},()=>rnd(3,6));let x=rnd(3,6);E=extra.reduce((a,b)=>a+b,0)+x;t=(S+E)/(n+k);html=`${nm} miała ${n} ocen z ${subj} ze średnią ${dec(s)}. Otrzymała oceny ${extra.join(', ')} i jeszcze jedną. Jej średnia wynosi teraz ${dec(t)}. Jaka była ostatnia ocena?`;f('Brakująca ocena');ans=[x];}
+   else {let m=rnd(1,5), target=(S+5*m)/(n+m); html=`${nm} ma ${n} ocen z ${subj} ze średnią ${dec(s)}. Ile piątek musi otrzymać, aby jej średnia wyniosła ${dec(target)}?`;f('Liczba piątek');ans=[m];}
+   answer=ans.map(dec).join(', ');steps=`Suma dotychczasowych ocen: ${n} · ${dec(s)} = ${dec(S)}. Następnie wykorzystaj sumę nowych ocen i podziel sumę wszystkich ocen przez ich liczbę.`;hint='Średnia to suma ocen podzielona przez liczbę ocen.';
+  } else if(id===2){
+   const pairs=[['orzechów włoskich','rodzynek','kg'],['kawy arabica','kawy robusta','kg'],['soku jabłkowego','soku marchwiowego','litrów'],['oleju rzepakowego','oliwy','litrów'],['orzechów laskowych','żurawiny','kg']];let [p1,p2,u]=pick(pairs),a=rnd(2,6),b=rnd(2,6),c1=rnd(12,30),c2=rnd(32,55);if(c1===c2)c2+=5;let V=pick([.25,.5,1]),profit=pick([10,20,25,30,40]),mix=(a*c1+b*c2)/(a+b),K=mix*V,P=K*(1+profit/100);K=Math.round(K*100)/100;P=Math.round(P*10)/10;
+   if(v==='base'){html=`${nm} zmieszał${['Kuba','Antek'].includes(nm)?'':'a'} ${a} ${u} ${p1} w cenie ${c1} zł za ${u==='kg'?'kilogram':'litr'} oraz ${b} ${u} ${p2} w cenie ${c2} zł. Mieszankę sprzedaje w pojemnikach po ${dec(V)} ${u}. Do kosztu dolicza ${profit}% zysku. Ile kosztuje pojemnik?`;f('Cena pojemnika','zł');ans=[P];}
+   else if(v==='A'){html=`Koszt przygotowania pojemnika mieszanki wynosi ${dec(K)} zł, a cena sprzedaży to ${dec(P)} zł. Ile procent zysku doliczono?`;f('Zysk','%');ans=[(P-K)/K*100];}
+   else if(v==='B'){let p=pick([20,25,30]),price=Math.round((K*(1+p/100))*10)/10;let c=(mix*(a+b)-b*c2)/a;html=`Zmieszano ${a} ${u} ${p1} oraz ${b} ${u} ${p2} w cenie ${c2} zł za ${u==='kg'?'kilogram':'litr'}. Po doliczeniu ${p}% zysku pojemnik ${dec(V)} ${u} kosztuje ${dec(price)} zł. Ile kosztuje jednostka ${p1}?`;f('Cena składnika','zł');ans=[c];}
+   else if(v==='C'){let uprice=Math.round((c1+(c2-c1)*.4)*10)/10;let x=b*(c2-uprice)/(uprice-c1);x=Math.max(1,Math.round(x*10)/10);html=`Chcesz otrzymać mieszankę, której ${u==='kg'?'kilogram':'litr'} kosztuje ${dec(uprice)} zł. Masz ${b} ${u} ${p2} w cenie ${c2} zł. Ile ${u} ${p1} w cenie ${c1} zł musisz dodać?`;f('Ilość składnika',u);ans=[x];}
+   else {let count=rnd(6,15), gain=Math.round((P-K)*count*100)/100;html=`Przygotowano ${count} pojemników po ${dec(V)} ${u}. Koszt jednego wynosi ${dec(K)} zł, a sprzedano go za ${dec(P)} zł. Jaki był łączny zysk?`;f('Łączny zysk','zł');ans=[gain];}
+   answer=dec(ans[0]);steps=`Koszt jednostki mieszanki to średnia ważona cen składników: (${a}·${c1}+${b}·${c2}):${a+b}. Następnie oblicz koszt pojemnika i uwzględnij zysk.`;hint='Najpierw oblicz średnią ważoną cenę składników, potem koszt pojemnika.';
+  } else if(id===3){
+   const sets=[['kolor','zielony','niebieski','czerwony'],['sport','piłka nożna','siatkówka','koszykówka'],['zwierzę','psy','koty','konie'],['owoc','jabłka','banany','truskawki']];let [cat,x,y,z]=pick(sets),cfg=pick([[120,25,2],[100,40,2],[160,25,3],[200,40,4],[80,25,2]]),N=cfg[0],p=cfg[1],a=N*p/100,k=cfg[2],R=N-a,small=R/(k+1),big=k*small,m=pick([10,20,30]);
+   if(v==='base'||v==='B'){if(v==='B')html=`W ankiecie wzięło udział ${N} uczniów. ${x} wybrało ${p}% wszystkich, a ${y} wybrało ${k} razy więcej uczniów niż ${z}. Ilu uczniów wybrało każdą odpowiedź?`;else html=`W ankiecie na temat ulubionego ${cat} każdy wybrał ${x}, ${y} lub ${z}. ${x} wybrało ${a} uczniów, czyli ${p}% wszystkich. ${y} wybrało ${k} razy więcej osób niż ${z}. Ilu uczniów wybrało każdą odpowiedź?`;f(x);f(y);f(z);ans=[a,big,small];}
+   else if(v==='A'){html=`${x} wybrało ${a} uczniów, co stanowiło ${p}% wszystkich. ${y} było o ${m} uczniów więcej niż ${z}. Ilu uczniów wybrało ${y}, a ilu ${z}?`;f(y);f(z);ans=[(R+m)/2,(R-m)/2];}
+   else if(v==='C'){let b=big,zz=small;html=`${x} wybrało ${a} uczniów, a ${y} wybrało ${b}. ${y} było ${k} razy liczniejsze niż ${z}. Jaki procent wszystkich stanowili uczniowie, którzy wybrali ${x}?`;f('Procent');ans=[p];}
+   else {html=`${x} wybrało ${p}% wszystkich. ${y} wybrało ${k} razy więcej osób niż ${z}, czyli o ${big-small} więcej. Ilu uczniów wybrało każdą odpowiedź?`;f(x);f(y);f(z);ans=[a,big,small];}
+   answer=ans.map(dec).join(', ');steps='Wyznacz liczbę wszystkich uczniów z procentu albo odejmij znaną grupę. Pozostałe dwie grupy podziel według podanego stosunku lub różnicy.';hint='Ustal najpierw liczbę wszystkich uczniów albo sumę dwóch nieznanych grup.';
+  } else if(id===4){
+   let young=rnd(8,18),diff=rnd(22,35),old=young+diff,t=rnd(2,8),k=rnd(2,5);if(v==='base'){young=rnd(8,15);old=young*k-t*(k-1);if(old-young<20||old>90){old=young+25;k=3;t=5;}html=`${t} lat temu mama była ${k} razy starsza od córki. Obecnie mają razem ${old+young} lat. Ile lat ma każda?`;f('Wiek mamy','lat');f('Wiek córki','lat');ans=[old,young];}
+   else if(v==='A'){let S=old+young;html=`Za ${t} lat mama będzie ${k} razy starsza od córki. Obecnie mają razem ${S} lat. Ile lat ma każda?`;f('Wiek mamy','lat');f('Wiek córki','lat');let y=(S-(k-1)*t)/(k+1);if(!Number.isInteger(y)||y<5){y=11;old=36;young=11;t=4;k=2;}ans=[old,young];}
+   else if(v==='B'){young=rnd(10,18);t=rnd(2,Math.min(5,young-1));k=rnd(2,5);diff=(k-1)*(young-t);old=young+diff;html=`Mama jest o ${diff} lat starsza od córki. ${t} lat temu była od niej ${k} razy starsza. Ile lat ma każda?`;f('Wiek mamy','lat');f('Wiek córki','lat');ans=[old,young];}
+   else if(v==='C'){young=rnd(8,16);old=young+rnd(24,40);k=rnd(3,6);let ago=(k*young-old)/(k-1);if(!Number.isInteger(ago)||ago<1){young=12;old=36;k=5;ago=6;}html=`Mama ma ${old} lat, a córka ${young} lat. Ile lat temu mama była ${k} razy starsza od córki?`;f('Liczba lat temu','lat');ans=[ago];}
+   else {let m=2,k=4,t=6;young=t*(k-1)/(k-m);old=m*young;html=`Obecnie mama jest ${m} razy starsza od córki. ${t} lat temu była ${k} razy starsza. Ile lat ma każda?`;f('Wiek mamy','lat');f('Wiek córki','lat');ans=[old,young];}
+   answer=ans.map(dec).join(', ');steps='Oznacz wiek młodszej osoby przez x. Zapisz wiek starszej osoby i uwzględnij, ile lat wcześniej lub później porównujemy ich wiek.';hint='Oznacz wiek młodszej osoby przez x i ułóż równanie opisujące obie osoby.';
+  } else if(id===5){
+   const col=pick([['znaczków','znaczki polskie','znaczki czeskie','znaczki włoskie'],['modeli samochodów','modele czerwone','modele niebieskie','modele czarne'],['magnesów','magnesy z gór','magnesy znad morza','magnesy z miast'],['monet','monety polskie','monety angielskie','monety japońskie'],['pocztówek','pocztówki z zamkami','pocztówki ze zwierzętami','pocztówki z kwiatami']]);let f1=1/3,g1=1/4,N=pick([60,72,84,96,108,120,144,180,240]),a=N*f1,b=(N-a)*g1,c=N-a-b;
+   const ftxt=(n,d)=>frac(n,d);
+   if(v==='base'){html=`${nm} ma kolekcję ${col[0]}. ${ftxt(1,3)} kolekcji to ${col[1]}, a ${ftxt(1,4)} pozostałych to ${col[2]}. Reszta, czyli ${c} sztuk, to ${col[3]}. Ile przedmiotów liczy cała kolekcja?`;f('Liczba przedmiotów');ans=[N];}
+   else if(v==='A'){html=`${nm} ma kolekcję ${col[0]}. ${ftxt(1,3)} kolekcji to ${col[1]}, a ${ftxt(1,4)} całej kolekcji to ${col[2]}. Reszta, czyli ${N*(1-1/3-1/4)} sztuk, to ${col[3]}. Ile przedmiotów liczy cała kolekcja?`;f('Liczba przedmiotów');ans=[N];}
+   else if(v==='B'){html=`Kolekcja liczy ${N} sztuk. ${ftxt(1,3)} to ${col[1]}, a ${ftxt(1,4)} pozostałych to ${col[2]}. Reszta to ${col[3]}. Ile jest przedmiotów każdego rodzaju?`;f(col[1]);f(col[2]);f(col[3]);ans=[N/3,(N-N/3)/4,N-N/3-(N-N/3)/4];}
+   else if(v==='C'){html=`${ftxt(1,3)} kolekcji to ${col[1]}, czyli ${N/3} sztuk. ${ftxt(1,4)} pozostałych to ${col[2]}, a reszta to ${col[3]}. Ile jest przedmiotów typu c?`;f(`Liczba: ${col[3]}`);ans=[c];}
+   else {html=`${ftxt(1,3)} kolekcji to ${col[1]}, a ${ftxt(1,4)} pozostałych to ${col[2]}. Reszta to ${col[3]}. Jaką częścią kolekcji są przedmioty typu c?`;f('Licznik ułamka');f('Mianownik ułamka');ans=[1,2];fields[0].kind='frac';fields[0].label='Część kolekcji';fields.splice(1,1);}
+   answer=ans.join('/');steps='Oblicz część kolekcji, która zostaje po odjęciu pierwszego rodzaju. Następnie uwzględnij drugi ułamek i wyznacz pozostałą część.';hint='Sprawdź, czy drugi ułamek dotyczy całej kolekcji, czy tylko pozostałej części.';
+  } else if(id===6){
+   let n=rnd(16,28),d=pick([2,3,4,5]),z=pick([1,2]),x=Math.ceil(n/2)+rnd(1,Math.floor(n/3)),S=x*d-(n-x)*z;
+   if(v==='base'){html=`Na teście z ${subj} było ${n} zadań. ${nm} zdobył${['Kuba','Antek'].includes(nm)?'':'a'} ${S} punktów. Za każdą dobrą odpowiedź otrzymywał${['Kuba','Antek'].includes(nm)?'':'a'} ${d} pkt, a za złą lub brak odpowiedzi tracił${['Kuba','Antek'].includes(nm)?'':'a'} ${z} pkt. Ile zadań rozwiązał${['Kuba','Antek'].includes(nm)?'':'a'} poprawnie?`;f('Poprawne odpowiedzi');ans=[x];}
+   else if(v==='A'){html=`Na teście było ${n} zadań. ${nm} rozwiązał${['Kuba','Antek'].includes(nm)?'':'a'} poprawnie ${x}. Za dobrą odpowiedź przyznawano ${d} pkt, a za złą odejmowano ${z} pkt. Ile punktów zdobył${['Kuba','Antek'].includes(nm)?'':'a'}?`;f('Liczba punktów');ans=[S];}
+   else if(v==='B'){html=`Na teście było ${n} zadań. ${nm} zdobył${['Kuba','Antek'].includes(nm)?'':'a'} ${S} punktów. Za dobrą odpowiedź przyznawano ${d} pkt, a za złą odejmowano ${z} pkt. Za ile zadań stracił${['Kuba','Antek'].includes(nm)?'':'a'} punkty?`;f('Błędne odpowiedzi');ans=[n-x];}
+   else if(v==='C'){let empty=rnd(1,3),wrong=n-empty-x;S=x*d-wrong*z;html=`Na teście było ${n} zadań. Za dobrą odpowiedź przyznawano ${d} pkt, za złą odejmowano ${z} pkt, a za brak odpowiedzi 0 pkt. ${nm} nie odpowiedział${['Kuba','Antek'].includes(nm)?'':'a'} na ${empty} zadania i zdobył${['Kuba','Antek'].includes(nm)?'':'a'} ${S} punktów. Ile zadań rozwiązał${['Kuba','Antek'].includes(nm)?'':'a'} poprawnie?`;f('Poprawne odpowiedzi');ans=[x];}
+   else {let P=x*d-(n-x)*z;html=`Na teście było ${n} zadań. Za dobrą odpowiedź przyznawano ${d} pkt, a za złą odejmowano ${z} pkt. Ile co najmniej zadań trzeba rozwiązać poprawnie, aby zdobyć ${P} punktów?`;f('Minimalna liczba poprawnych');ans=[x];}
+   answer=dec(ans[0]);steps=`Oznacz liczbę poprawnych odpowiedzi przez x. Za pozostałe ${n}−x zadań odejmowane są punkty. Równanie: ${d}x − ${z}(${n}−x) = ${S}.`;hint='Oznacz liczbę poprawnych odpowiedzi przez x, a liczbę pozostałych przez n−x.';
+  } else if(id===7){
+   let a=7,b=5,l=2,r1=3,k=17,m=1,r2=2; for(let tries=0;tries<300;tries++){a=rnd(7,12);b=rnd(4,a-1);l=rnd(3,12);r1=rnd(1,a-1);k=a*l+r1;r2=k-b*(l+1);if(r2>0&&r2<b)break;} if(r2<=0||r2>=b){a=7;b=5;l=2;r1=3;k=17;r2=2;}
+   if(v==='base'){html=`Pewną liczbę całkowitą k podzielono przez ${a} i otrzymano iloraz l oraz resztę ${r1}. Tę samą liczbę podzielono przez ${b} i otrzymano iloraz o 1 większy od l oraz resztę ${r2}. Oblicz k.`;f('Liczba k');ans=[k];}
+   else if(v==='A'){html=`Pewną liczbę całkowitą k podzielono przez ${a} i otrzymano iloraz l oraz resztę ${r1}. Tę samą liczbę podzielono przez ${b} i otrzymano iloraz o 1 większy od l oraz resztę ${r2}. Oblicz l i k.`;f('Iloraz l');f('Liczba k');ans=[l,k];}
+   else if(v==='B'){html=`Liczbę k podzielono przez ${a}, otrzymując iloraz ${l} i resztę ${r1}. Przy dzieleniu przez b otrzymano iloraz ${l+1} i resztę ${r2}. Oblicz dzielnik b.`;f('Dzielnik b');ans=[b];}
+   else if(v==='C'){m=2; a=9;b=6;l=rnd(3,10);r1=rnd(1,4);k=a*l+r1;r2=k-b*(l+m);if(r2<=0||r2>=b){l=4;r1=1;k=37;r2=1;}html=`Liczbę k podzielono przez ${a}, otrzymując iloraz l i resztę ${r1}. Przy dzieleniu przez ${b} iloraz był o ${m} większy, a reszta wyniosła ${r2}. Oblicz k.`;f('Liczba k');ans=[k];}
+   else {html=`Liczbę ${k} podzielono przez ${a}, otrzymując iloraz ${l} i resztę ${r1}. Tę samą liczbę podzielono przez ${b}, otrzymując iloraz ${l+1} i resztę ${r2}. Podaj k i sprawdź oba dzielenia.`;f('Liczba k');ans=[k];}
+   answer=ans.join(', ');steps=`Zapisz k na dwa sposoby: k = ${a}·l + ${r1} oraz k = ${b}·(l+1) + ${r2}. Przyrównaj wyrażenia, wyznacz l, a następnie k.`;hint='Zapisz liczbę jako dzielnik razy iloraz plus reszta w obu dzieleniach.';
+  } else if(id===8){
+   let n=rnd(3,8),x1=pick([10,15,20,25,30,35]),gap=pick([5,10,15]),x2=x1+gap,d1=rnd(5,30),P=n*x1+d1,d2=n*x2-P;
+   while(d2<5||d2>40){n=rnd(3,8);x1=pick([10,15,20,25,30]);gap=pick([5,10,15]);x2=x1+gap;d1=rnd(5,25);P=n*x1+d1;d2=n*x2-P;}
+   const who=pick(['babci','dziadkowi','mamie','tacie']),kid=who==='babci'||who==='dziadkowi'?'wnuków':'dzieci';
+   if(v==='base'){html=`Z okazji urodzin ${who} wszystkie ${kid} postanowiły kupić prezent. Jeśli każde przeznaczy ${x1} zł, zabraknie ${d1} zł. Jeśli każde przeznaczy ${x2} zł, zostanie ${d2} zł. Ile kosztuje prezent?`;f('Cena prezentu','zł');ans=[P];}
+   else if(v==='A'){html=`Z okazji urodzin ${who} ${kid} zbierają na prezent. Przy wpłacie ${x1} zł od osoby zabraknie ${d1} zł, a przy ${x2} zł zostanie ${d2} zł. Ile osób kupuje prezent?`;f('Liczba osób');ans=[n];}
+   else if(v==='B'){html=`${n} ${kid} kupuje prezent. Gdy każde da ${x1} zł, zabraknie ${d1} zł. Gdy każde da pewną kwotę, zostanie ${d2} zł. Ile ma wynosić druga wpłata na osobę?`;f('Kwota na osobę','zł');ans=[x2];}
+   else if(v==='C'){html=`Gdy każde z ${kid} przeznaczy ${x1} zł, zabraknie ${d1} zł. Gdy każde przeznaczy ${x2} zł, będzie dokładnie tyle, ile kosztuje prezent. Ile kosztuje prezent?`;f('Cena prezentu','zł');ans=[n*x2];}
+   else {html=`Prezent kosztuje ${P} zł i kupuje go ${n} ${kid}. Ile złotych musi dać każda osoba, aby dokładnie pokryć cenę?`;f('Wpłata na osobę','zł');ans=[P/n];}
+   answer=dec(ans[0]);steps=`Zapisz cenę prezentu na dwa sposoby: n·${x1}+${d1} oraz n·${x2}−${d2}. Porównaj te wyrażenia i wyznacz niewiadomą.`;hint='Zapisz cenę prezentu na dwa sposoby: wpłata razy liczba osób plus niedobór albo minus nadwyżka.';
+  }
+  return {title,html,fields,ans,answer,steps,hint};
+ }
+ return {TASKS,VARS,generate};
+})();
+/* ============================  PARSOWANIE I SPRAWDZANIE  ============================ */
+function parseNum(s) {
+  s = String(s).replace(/\s+/g, '').replace(',', '.').replace(/[a-ząćęłńóśźż%.]+$/i, '');
+  return /^-?\d+(\.\d+)?$/.test(s) ? parseFloat(s) : null;
+}
+/* vals: lista tekstów z pól (ułamek zajmuje dwa) */
+function evalAnswers(p, vals) {
+  let q = 0, a = 0;
+  const per = p.fields.map(f => {
+    if (f.kind === 'frac') {
+      const x = String(vals[q] ?? ''), y = String(vals[q + 1] ?? ''); q += 2;
+      const n = parseNum(x), d = parseNum(y), en = p.ans[a], ed = p.ans[a + 1]; a += 2;
+      const empty = !x.trim() || !y.trim();
+      return { empty, ok: !empty && n !== null && d !== null && d !== 0 && Math.abs(n * ed - en * d) < 1e-9 };
+    }
+    const x = String(vals[q] ?? ''); q++;
+    const n = parseNum(x), e = p.ans[a]; a++;
+    const empty = !x.trim();
+    return { empty, ok: !empty && n !== null && Math.abs(n - e) < 1e-6 };
+  });
+  return { per, anyEmpty: per.some(x => x.empty), correct: per.every(x => x.ok) };
+}
+function fmtAnswers(p, vals) {
+  let q = 0;
+  return p.fields.map(f => {
+    if (f.kind === 'frac') { const s = `${f.label}: ${vals[q] ?? ''}/${vals[q + 1] ?? ''}`; q += 2; return s; }
+    const s = `${f.label}: ${vals[q] ?? ''}${f.unit ? ' ' + f.unit : ''}`; q++; return s;
+  }).join('; ');
+}
+const sameVals = (a, b) => !!a && !!b && a.length === b.length && a.every((x, i) => x === b[i]);
+
+/* ============================  DANE I ZAPIS  ============================ */
+const S = { problems: new Map(), sheets: new Map(), mode: 'loading', note: '' };
+const session = { drafts: {}, last: {}, below: {}, hints: new Set(), solve: new Set(), similarMade: new Set(), confirm: new Set(),
+  open: new Set(), filters: { from: '', to: '', type: '', ok: '', cat: '', src: '', q: '' }, homeMsg: '', scrollTo: null };
+const LS_KEY = 'zeszyt-do-matmy:v3-pdf40';
+
+const Persist = {
+  mode: 'loading', profile: null, pending: {}, dirty: {}, got: {}, saveTimer: null,
+  coll(kind) { return this.profile.collection('pdf-' + kind); },
+  loadLocal() {
+    try {
+      const raw = localStorage.getItem(LS_KEY);
+      if (!raw) return;
+      const d = JSON.parse(raw);
+      (d.problems || []).forEach(p => S.problems.set(p.id, p));
+      (d.sheets || []).forEach(s => S.sheets.set(s.id, s));
+    } catch (e) { /* brak pamięci lokalnej */ }
+  },
+  saveLocal() {
+    clearTimeout(this.saveTimer);
+    this.saveTimer = setTimeout(() => {
+      try { localStorage.setItem(LS_KEY, JSON.stringify({ problems: [...S.problems.values()], sheets: [...S.sheets.values()] })); } catch (e) { /* ignoruj */ }
+    }, 250);
+  },
+  save(kind, id) {
+    if (this.mode !== 'cloud') { this.saveLocal(); return; }
+    const k = kind + '/' + id;
+    if (this.pending[k]) { this.dirty[k] = true; return; }
+    this.pending[k] = true;
+    (async () => {
+      try {
+        do {
+          this.dirty[k] = false;
+          const obj = (kind === 'problems' ? S.problems : S.sheets).get(id);
+          if (obj) await this.coll(kind).doc(id).set(clone(obj));
+        } while (this.dirty[k]);
+      } catch (e) { this.fail(e); }
+      this.pending[k] = false;
+    })();
+  },
+  fail(e) {
+    if (this.mode !== 'cloud') return;
+    this.mode = 'local'; S.mode = 'local';
+    S.note = 'Nie udało się zapisać na koncie. Dalsze zmiany zapisują się tylko na tym urządzeniu.';
+    this.saveLocal(); App.refresh();
+  }
+};
+
+const P = id => S.problems.get(id);
+const SH = id => S.sheets.get(id);
+function saveP(p) { Persist.save('problems', p.id); }
+function saveSh(s) { Persist.save('sheets', s.id); }
+
+async function connect() {
+  if (!(window.claude && window.claude.use)) return null;
+  const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
+  if (!db || !user) return null;
+  const id = await user.id();
+  if (!id) return null;
+  if (user.can) { const w = await user.can('data.write'); if (w === false) return { denied: true }; }
+  return { db, id };
+}
+
+async function init() {
+  App.refresh();
+  let conn = null;
+  try {
+    conn = await Promise.race([connect(), new Promise(r => setTimeout(() => r(null), 12000))]);
+  } catch (e) { conn = null; }
+  if (conn && conn.db) {
+    Persist.profile = conn.db.doc('data/users/' + conn.id + '/profile');
+    Persist.mode = 'cloud'; S.mode = 'cloud';
+    let firstP = false, firstS = false;
+    const listen = (kind, map, flag) => Persist.coll(kind).onSnapshot(snap => {
+      let changed = false;
+      snap.docChanges().forEach(c => {
+        const k = kind + '/' + c.doc.id;
+        if (Persist.pending[k] || Persist.dirty[k]) return;
+        if (c.type === 'removed') { changed = map.delete(c.doc.id) || changed; }
+        else { map.set(c.doc.id, clone(c.doc.data())); changed = true; }
+      });
+      if (flag === 'p') firstP = true; else firstS = true;
+      const wasReady = !!Persist.ready;
+      Persist.ready = firstP && firstS;
+      if (changed || (Persist.ready && !wasReady)) App.refresh();
+    }, err => Persist.fail(err));
+    listen('problems', S.problems, 'p');
+    listen('sheets', S.sheets, 's');
+    setTimeout(() => { if (!Persist.ready) { S.note = 'Dane z konta ładują się wolno i mogą być nieaktualne.'; App.refresh(); } }, 10000);
+  } else {
+    Persist.mode = 'local'; S.mode = 'local';
+    S.note = conn && conn.denied
+      ? 'Masz dostęp tylko do przeglądania, więc zapis na koncie jest wyłączony. Dane zapisują się tylko na tym urządzeniu.'
+      : 'Nie ma połączenia z kontem. Dane zapisują się tylko na tym urządzeniu i nie przejdą na inne.';
+    Persist.loadLocal();
+    Persist.ready = true;
+    App.refresh();
+  }
+}
+
+/* ============================  ZADANIA, ARKUSZE  ============================ */
+function makeProblem(taskId, variant, parentId) {
+  let r = GEN.generate(taskId, variant);
+  const par = parentId && P(parentId);
+  for (let i = 0; par && i < 30 && r.html === par.html; i++) r = GEN.generate(taskId, variant);
+  return {
+    id: uid('p'), taskId, variant, typeKey: taskId + variant, title: r.title, topic: TOPIC[taskId],
+    html: r.html, fields: r.fields.map(f => ({ label: f.label, unit: f.unit || '', kind: f.kind || '' })),
+    ans: r.ans, answer: r.answer, steps: r.steps || '', hint: r.hint || '', star: false, status: '', parentId: parentId || null, createdAt: Date.now(), attempts: []
+  };
+}
+function addProblem(p) { S.problems.set(p.id, p); saveP(p); return p; }
+function newSheet(kind, ids, note) {
+  const num = [...S.sheets.values()].filter(s => s.kind === kind).length + 1;
+  const sh = { id: uid('s'), kind, num, createdAt: Date.now(), core: ids.slice(), items: ids.slice(), completed: kind === 'quick', completedAt: kind === 'quick' ? Date.now() : null, drafts: {}, note: note || '' };
+  S.sheets.set(sh.id, sh); saveSh(sh); return sh;
+}
+function genSheet() {
+  const allTypes = GEN.TASKS.flatMap(t => GEN.VARS.map(v => [t.id, v]));
+  const chosen = shuffle(allTypes).slice(0, 10);
+  const ids = chosen.map(([t, v]) => addProblem(makeProblem(t, v)).id);
+  return newSheet('sheet', ids);
+}
+function genQuick() {
+  const t = pick(GEN.TASKS).id, v = pick(GEN.VARS);
+  return newSheet('quick', [addProblem(makeProblem(t, v)).id]);
+}
+function genReview() {
+  const all = [...S.problems.values()];
+  const lastWrong = p => { const a = p.attempts[p.attempts.length - 1]; return a && !a.correct ? 1 : 0; };
+  const rev = shuffle(all.filter(p => p.status === 'review'));
+  let chosen = rev.slice(0, 5);
+  if (chosen.length < 5) {
+    const ids = new Set(chosen.map(p => p.id));
+    const rest = shuffle(all.filter(p => p.status !== 'known' && p.status !== 'review' && !ids.has(p.id)))
+      .sort((a, b) => lastWrong(b) - lastWrong(a));
+    chosen = chosen.concat(rest.slice(0, 5 - chosen.length));
+  }
+  if (!chosen.length) return null;
+  const note = chosen.length < 5 ? `Masz tylko ${chosen.length} ${chosen.length === 1 ? 'różne zadanie' : 'różnych zadań'} do powtórki, więc arkusz jest krótszy niż 5 zadań. Nie powtarzam tych samych zadań. Rozwiąż więcej zadań, żeby dostać pełny arkusz.` : '';
+  return newSheet('review', chosen.map(p => p.id), note);
+}
+const sheetTitle = s => s.kind === 'sheet' ? `Arkusz nr ${s.num}` : s.kind === 'review' ? `Arkusz powtórzeniowy nr ${s.num}` : 'Szybka powtórka';
+const lastIn = (p, sheetId) => { for (let i = p.attempts.length - 1; i >= 0; i--) if (p.attempts[i].sheetId === sheetId) return p.attempts[i]; return null; };
+function lastAttempt(p, ctx) { return ctx.kind === 'retry' ? (session.last[p.id] || null) : lastIn(p, ctx.sheetId); }
+function sheetScore(sh) {
+  let ok = 0, answered = 0;
+  sh.core.forEach(id => { const p = P(id); const a = p && lastIn(p, sh.id); if (a) { answered++; if (a.correct) ok++; } });
+  return { ok, answered, total: sh.core.length };
+}
+function srcOf(p, ctx) {
+  if (ctx.kind === 'retry') return session.similarMade.has(p.id) ? 'similar' : 'retry';
+  const sh = SH(ctx.sheetId);
+  return sh && !sh.core.includes(p.id) ? 'similar' : ctx.kind;
+}
+function srcLabel(a) {
+  return a.src === 'sheet' ? `Arkusz nr ${a.sheetNum}` : a.src === 'review' ? `Arkusz powtórzeniowy nr ${a.sheetNum}`
+    : a.src === 'quick' ? 'Szybka powtórka' : a.src === 'similar' ? 'Podobne zadanie' : 'Ponowna próba';
+}
+const dkey = (ctx, pid) => (ctx.kind === 'retry' ? 'r' : ctx.sheetId) + ':' + pid;
+const ctxStr = ctx => ctx.kind + '|' + (ctx.sheetId || '');
+const parseCtx = s => { const [kind, sheetId] = s.split('|'); return { kind, sheetId: sheetId || null }; };
+function draftFor(ctx, p) {
+  const k = dkey(ctx, p.id);
+  if (session.drafts[k]) return session.drafts[k];
+  const sh = ctx.sheetId && SH(ctx.sheetId);
+  if (sh && sh.drafts && sh.drafts[p.id]) return (session.drafts[k] = sh.drafts[p.id].slice());
+  return null;
+}
+
+/* ============================  KARTA ZADANIA  ============================ */
+function marksHTML(p, where) {
+  const fk = k => `data-fk="${k}:${p.id}:${where}"`;
+  return `<div class="marks">
+    <button class="chip star" data-act="star" data-p="${p.id}" ${fk('star')} aria-pressed="${p.star}">${p.star ? '★' : '☆'} Gwiazdka</button>
+    <button class="chip rev" data-act="status" data-v="review" data-p="${p.id}" ${fk('rev')} aria-pressed="${p.status === 'review'}">Do powtórzenia</button>
+    <button class="chip known" data-act="status" data-v="known" data-p="${p.id}" ${fk('known')} aria-pressed="${p.status === 'known'}">To umiem</button>
+  </div>`;
+}
+function cardHTML(p, ctx, label) {
+  const c = ctxStr(ctx);
+  const last = lastAttempt(p, ctx);
+  const draft = draftFor(ctx, p);
+  const cur = draft || (last ? last.answers : []);
+  const showRes = !!last && sameVals(cur, last.answers);
+  const ev = showRes ? evalAnswers(p, last.answers) : null;
+  let q = 0;
+  const fields = p.fields.map((f, i) => {
+    const cl = ev ? (ev.per[i].ok ? 'ok' : 'no') : '';
+    if (f.kind === 'frac') {
+      const a = cur[q] ?? '', b = cur[q + 1] ?? ''; q += 2;
+      return `<div class="fld"><span class="lbl">${esc(f.label)}:</span><span class="fracin">
+        <input class="${cl}" inputmode="numeric" autocomplete="off" aria-label="Licznik" value="${esc(a)}"><hr>
+        <input class="${cl}" inputmode="numeric" autocomplete="off" aria-label="Mianownik" value="${esc(b)}"></span></div>`;
+    }
+    const v = cur[q] ?? ''; q++;
+    return `<label class="fld"><span class="lbl">${esc(f.label)}:</span>
+      <input class="${cl}" inputmode="decimal" autocomplete="off" value="${esc(v)}">${f.unit ? `<span>${esc(f.unit)}</span>` : ''}</label>`;
+  }).join('');
+  const res = showRes ? `<div class="res ${last.correct ? 'good' : 'bad'}" role="status">
+      <strong class="${last.correct ? 'g' : 'b'}">${last.correct ? '✓ Dobrze!' : '✗ Niepoprawnie'}</strong>
+      <span class="muted small"> · próba nr ${p.attempts.indexOf(last) + 1}</span>
+      <div class="corr">Poprawna odpowiedź: <strong>${safe(p.answer)}</strong></div>
+      ${p.steps ? `<div class="corr">${safe(p.steps)}</div>` : ''}
+    </div>` : '';
+  return `<article class="card" data-p="${p.id}" data-c="${c}">
+    <div class="chead"><span class="cnum">${esc(label)}</span><span class="ctype">${esc(typeLabel(p))}</span></div>
+    ${marksHTML(p, c)}
+    <div class="task">${safe(p.html)}</div>
+    <div class="ink" aria-disabled="true">✎ Miejsce na pisanie odręczne (wkrótce)</div>
+    <div class="fields">${fields}</div>
+    <div class="actions">
+      <button class="btn" data-act="check" data-p="${p.id}" data-c="${c}" data-fk="check:${p.id}:${c}">Sprawdź odpowiedź</button>
+      <button class="btn ghost" data-act="hint" data-p="${p.id}" data-c="${c}">Dostań podpowiedź</button>
+      <button class="btn ghost" data-act="similar" data-p="${p.id}" data-c="${c}" data-fk="sim:${p.id}:${c}">Podobne zadanie</button>
+    </div>
+    <div class="hintmsg" role="alert">${session.hints.has(p.id) ? esc(p.hint || 'Zastanów się, jakie działanie lub wzór pasuje do danych.') : ''}</div>
+    ${res}
+  </article>`;
+}
+/* karta z podobnymi zadaniami pod spodem (dla list) */
+function cardTree(pid, ctx, label, depth) {
+  const p = P(pid); if (!p) return '';
+  let h = `<div class="item d${Math.min(depth, 3)}" id="c-${esc(pid)}">${cardHTML(p, ctx, label)}</div>`;
+  (session.below[pid] || []).forEach(cid => { h += cardTree(cid, ctx, 'Podobne zadanie', depth + 1); });
+  return h;
+}
+
+/* ============================  WIDOKI  ============================ */
+function viewHome() {
+  if (S.mode === 'loading') return `<h1>Zeszyt do matmy</h1><p class="lead">Łączę z kontem…</p>`;
+  const st = stats();
+  const cont = [...S.sheets.values()].filter(s => s.kind !== 'quick' && !s.completed).sort((a, b) => b.createdAt - a.createdAt)[0];
+  const sc = cont ? sheetScore(cont) : null;
+  return `<h1>Zeszyt do matmy</h1>
+    <p class="lead">Ćwicz zadania, sprawdzaj odpowiedzi i wracaj do tych, które sprawiają trudność.</p>
+    ${S.note ? `<div class="notice">${esc(S.note)}</div>` : ''}
+    ${session.homeMsg ? `<div class="notice info">${esc(session.homeMsg)}</div>` : ''}
+    ${cont ? `<div class="cont"><div><b>Masz niedokończony arkusz</b><div class="muted small">${esc(sheetTitle(cont))} · sprawdzone ${sc.answered} z ${sc.total}</div></div>
+      <a class="btn" href="#arkusz-${cont.id}">Kontynuuj</a></div>` : ''}
+    <div class="tiles">
+      <button class="tile main" data-act="gen-sheet"><b>Generuj arkusz</b><span>8 zadań z 8 typów opisanych w Twoim PDF-ie</span></button>
+      <button class="tile" data-act="gen-quick"><b>Szybka powtórka</b><span>Jedno losowe zadanie</span></button>
+      <button class="tile" data-act="gen-review"><b>Arkusz powtórzeniowy</b><span>5 zadań, najpierw te do powtórzenia</span></button>
+      <a class="tile" href="#zapisane"><b>Zapisane zadania</b><span>${st.star} z gwiazdką · ${st.review} do powtórzenia</span></a>
+      <a class="tile" href="#historia"><b>Moje rozwiązane zadania</b><span>${st.att} ${st.att === 1 ? 'próba' : 'prób'} w historii</span></a>
+      <a class="tile" href="#postepy"><b>Moje postępy</b><span>${st.att ? st.pct + '% poprawnych odpowiedzi' : 'Statystyki pojawią się po pierwszych zadaniach'}</span></a>
+    </div>`;
+}
+function stats() {
+  const ps = [...S.problems.values()];
+  let att = 0, ok = 0, solved = 0;
+  ps.forEach(p => { if (p.attempts.length) solved++; p.attempts.forEach(a => { att++; if (a.correct) ok++; }); });
+  return { ps, att, ok, bad: att - ok, solved, pct: pct(ok, att), star: ps.filter(p => p.star).length,
+    review: ps.filter(p => p.status === 'review').length, known: ps.filter(p => p.status === 'known').length };
+}
+
+function viewSheet(id) {
+  const sh = SH(id);
+  if (!sh) return S.mode === 'loading' || !Persist.ready ? `<p class="lead">Wczytuję arkusz…</p>` : `<h1>Nie ma takiego arkusza</h1><p><a href="#start">Wróć na start</a></p>`;
+  const ctx = { kind: sh.kind, sheetId: sh.id };
+  const sc = sheetScore(sh);
+  const idx = new Map(sh.core.map((pid, i) => [pid, i + 1]));
+  const pills = sh.kind === 'quick' ? '' : `<div class="pills" role="navigation" aria-label="Zadania w arkuszu">${sh.core.map((pid, i) => {
+    const p = P(pid), a = p && lastIn(p, sh.id);
+    return `<button class="pill ${a ? (a.correct ? 'ok' : 'no') : ''}" data-act="pill" data-p="${pid}" aria-label="Zadanie ${i + 1}${a ? (a.correct ? ', dobrze' : ', błędnie') : ''}">${i + 1}</button>`;
+  }).join('')}</div>`;
+  const cards = sh.items.map(pid => {
+    const p = P(pid); if (!p) return '';
+    let d = 0, cur = p;
+    while (cur && cur.parentId && sh.items.includes(cur.parentId) && !sh.core.includes(cur.id) && d < 3) { d++; cur = P(cur.parentId); }
+    const label = idx.has(pid) ? (sh.kind === 'quick' ? 'Zadanie' : `Zadanie ${idx.get(pid)} z ${sh.core.length}`) : 'Podobne zadanie';
+    return `<section class="item d${d}" id="c-${pid}">${cardHTML(p, ctx, label)}</section>`;
+  }).join('');
+  let foot = '';
+  if (sh.kind !== 'quick') {
+    foot = `<div class="foot">${sh.completed
+      ? `<a class="btn" href="#raport-${sh.id}">Zobacz raport</a><span class="muted small">Arkusz jest podsumowany. Możesz dalej rozwiązywać zadania.</span>`
+      : `<button class="btn" data-act="summarize" data-s="${sh.id}">Podsumuj</button>
+         <span class="muted small">Sprawdzone ${sc.answered} z ${sc.total} zadań</span>`}</div>`;
+    if (!sh.completed && session.confirm.has(sh.id)) {
+      foot += `<div class="notice">Nie sprawdziłeś jeszcze ${sc.total - sc.answered} ${sc.total - sc.answered === 1 ? 'zadania' : 'zadań'}. Takie zadania w raporcie będą bez odpowiedzi.
+        <div class="actions" style="margin-top:8px"><button class="btn sm" data-act="summarize-force" data-s="${sh.id}">Podsumuj mimo to</button>
+        <button class="btn sm ghost" data-act="summarize-cancel" data-s="${sh.id}">Wróć do zadań</button></div></div>`;
+    }
+  } else {
+    foot = `<div class="foot"><button class="btn" data-act="gen-quick">Kolejne zadanie</button><a class="btn ghost" href="#start">Start</a></div>`;
+  }
+  return `<h1>${esc(sheetTitle(sh))}</h1>
+    <p class="lead small">${sh.kind === 'quick' ? 'Jedno zadanie. Możesz wygenerować podobne i ćwiczyć dalej.' : `${sh.core.length} ${sh.core.length === 1 ? 'zadanie' : 'zadań'} · ${fmtDate(sh.createdAt)}`}</p>
+    ${sh.note ? `<div class="notice">${esc(sh.note)}</div>` : ''}
+    ${pills}${cards}${foot}`;
+}
+
+function viewReport(id) {
+  const sh = SH(id);
+  if (!sh) return Persist.ready ? `<h1>Nie ma takiego arkusza</h1><p><a href="#start">Wróć na start</a></p>` : `<p class="lead">Wczytuję raport…</p>`;
+  const sc = sheetScore(sh);
+  const idx = new Map(sh.core.map((pid, i) => [pid, i + 1]));
+  const rows = sh.items.map(pid => {
+    const p = P(pid); if (!p) return '';
+    const a = lastIn(p, sh.id);
+    const label = idx.has(pid) ? `Zadanie ${idx.get(pid)}` : 'Podobne zadanie';
+    return `<div class="panel" style="margin-bottom:12px" id="r-${pid}">
+      <div class="chead"><span class="cnum">${label}</span>
+        <span class="badge ${a ? (a.correct ? 'g' : 'b') : 'n'}">${a ? (a.correct ? '✓ Dobrze' : '✗ Błędnie') : 'Brak odpowiedzi'}</span></div>
+      <div class="ctype">${esc(typeLabel(p))}</div>
+      <div class="task">${safe(p.html)}</div>
+      <dl class="dl"><dt>Twoja odpowiedź</dt><dd>${a ? esc(fmtAnswers(p, a.answers)) : '—'}</dd>
+        <dt>Poprawna odpowiedź</dt><dd><strong>${safe(p.answer)}</strong></dd>
+        <dt>Kategoria</dt><dd>${esc(p.topic || TOPIC[p.taskId] || 'Matematyka')}</dd>
+        <dt>Rozwiązanie</dt><dd>${safe(p.steps || 'Rozwiązanie nie jest dostępne.')}</dd></dl>
+      ${marksHTML(p, 'rep')}
+      <a class="btn sm ghost" href="#arkusz-${sh.id}" data-act="goto-card" data-p="${pid}">Otwórz w arkuszu</a>
+    </div>`;
+  }).join('');
+  return `<h1>Raport: ${esc(sheetTitle(sh))}</h1>
+    <div class="score"><span class="big">${sc.ok}/${sc.total}</span><span>${pct(sc.ok, sc.total)}% poprawnych odpowiedzi</span>
+      <span class="muted small">${sc.total - sc.answered ? `${sc.total - sc.answered} bez odpowiedzi · ` : ''}${sh.completedAt ? fmtDate(sh.completedAt) : ''}</span></div>
+    ${rows}
+    <div class="foot"><a class="btn" href="#arkusz-${sh.id}">Wróć do arkusza</a><button class="btn ghost" data-act="gen-sheet">Nowy arkusz</button><a class="btn ghost" href="#postepy">Moje postępy</a></div>`;
+}
+
+function timelineHTML(p, upto) {
+  const list = p.attempts.slice(0, upto == null ? p.attempts.length : upto);
+  if (!list.length) return '<p class="muted small">Brak wcześniejszych prób.</p>';
+  return `<ul class="tl">${list.slice().reverse().map((a, i) => `<li><span class="badge ${a.correct ? 'g' : 'b'}">${a.correct ? '✓' : '✗'}</span>
+    <span>${esc(fmtDate(a.at))}</span><span class="muted">${esc(srcLabel(a))}</span><span>${esc(fmtAnswers(p, a.answers))}</span></li>`).join('')}</ul>`;
+}
+function solveArea(p) {
+  const open = session.solve.has(p.id);
+  return `<div class="actions" style="margin-top:10px">
+      <button class="btn sm" data-act="toggle-solve" data-p="${p.id}" data-fk="solve:${p.id}">${open ? 'Ukryj zadanie' : 'Rozwiąż ponownie'}</button></div>
+    ${open ? `<div style="margin-top:12px">${cardTree(p.id, { kind: 'retry', sheetId: null }, 'Ponowna próba', 0)}</div>` : ''}`;
+}
+
+function viewSaved() {
+  const ps = [...S.problems.values()];
+  const stars = ps.filter(p => p.star).sort((a, b) => b.createdAt - a.createdAt);
+  const revs = ps.filter(p => p.status === 'review').sort((a, b) => b.createdAt - a.createdAt);
+  const row = (p, sec) => {
+    const a = p.attempts[p.attempts.length - 1];
+    const k = sec + p.id;
+    return `<details class="row" data-k="${k}" ${session.open.has(k) ? 'open' : ''}>
+      <summary><div class="sum"><div class="t">${esc(typeLabel(p))} · ${p.attempts.length} ${p.attempts.length === 1 ? 'próba' : 'prób'}</div><div class="s">${esc(plain(p.html))}</div></div>
+        <span class="badge ${a ? (a.correct ? 'g' : 'b') : 'n'}">${a ? (a.correct ? '✓' : '✗') : '—'}</span></summary>
+      <div class="body"><div class="task">${safe(p.html)}</div>${marksHTML(p, sec)}
+        <h3 style="margin-top:12px">Twoje wcześniejsze odpowiedzi</h3>${timelineHTML(p)}
+        ${solveArea(p)}</div></details>`;
+  };
+  return `<h1>Zapisane zadania</h1>
+    <p class="lead">Zadania z gwiazdką i te, które chcesz powtórzyć. Lista aktualizuje się, gdy zmienisz oznaczenie w dowolnym miejscu.</p>
+    <h2>★ Gwiazdki (${stars.length})</h2>
+    ${stars.length ? stars.map(p => row(p, 'g')).join('') : '<p class="empty">Nie masz zadań z gwiazdką. Oznacz zadanie gwiazdką, żeby łatwo je znaleźć.</p>'}
+    <h2>Do powtórzenia (${revs.length})</h2>
+    ${revs.length ? revs.map(p => row(p, 'd')).join('') : '<p class="empty">Nie masz zadań do powtórzenia. Oznacz trudne zadanie, a pojawi się tutaj.</p>'}`;
+}
+
+function typeOptions() {
+  return GEN.TASKS.map(t => `<optgroup label="${esc(t.id + '. ' + t.title)}">${GEN.VARS.map(v => `<option value="${t.id}${v}" ${session.filters.type === t.id + v ? 'selected' : ''}>${esc(t.title + ' · ' + VL[v])}</option>`).join('')}</optgroup>`).join('');
+}
+function histEntries() {
+  const f = session.filters, q = f.q.trim().toLowerCase();
+  const out = [];
+  S.problems.forEach(p => {
+    p.attempts.forEach((a, i) => {
+      if (f.from && dayKey(a.at) < f.from) return;
+      if (f.to && dayKey(a.at) > f.to) return;
+      if (f.type && p.typeKey !== f.type) return;
+      if (f.ok === 'ok' && !a.correct) return;
+      if (f.ok === 'bad' && a.correct) return;
+      if (f.cat === 'star' && !p.star) return;
+      if (f.cat === 'review' && p.status !== 'review') return;
+      if (f.cat === 'known' && p.status !== 'known') return;
+      if (f.src && a.src !== f.src) return;
+      if (q && !(plain(p.html) + ' ' + p.title + ' ' + plain(p.answer) + ' ' + fmtAnswers(p, a.answers)).toLowerCase().includes(q)) return;
+      out.push({ p, a, i });
+    });
+  });
+  return out.sort((x, y) => y.a.at - x.a.at);
+}
+function histListHTML() {
+  const list = histEntries();
+  if (!list.length) return `<p class="empty">${S.problems.size ? 'Żadne zadanie nie pasuje do filtrów.' : 'Nie rozwiązałeś jeszcze żadnego zadania. Zacznij od arkusza albo szybkiej powtórki.'}</p>`;
+  return `<p class="muted small">${list.length} ${list.length === 1 ? 'wpis' : 'wpisów'}</p>` + list.slice(0, 300).map(({ p, a, i }) => {
+    const k = 'h' + p.id + ':' + i;
+    const mark = [p.star ? '★' : '', p.status === 'review' ? 'do powtórzenia' : p.status === 'known' ? 'to umiem' : ''].filter(Boolean).join(' · ');
+    return `<details class="row" data-k="${k}" ${session.open.has(k) ? 'open' : ''}>
+      <summary><div class="sum"><div class="t">${esc(fmtDate(a.at))} · ${esc(typeLabel(p))} · ${esc(srcLabel(a))}${mark ? ' · ' + esc(mark) : ''}</div><div class="s">${esc(plain(p.html))}</div></div>
+        <span class="badge ${a.correct ? 'g' : 'b'}">${a.correct ? '✓ Dobrze' : '✗ Błędnie'}</span></summary>
+      <div class="body"><div class="task">${safe(p.html)}</div>
+        <dl class="dl"><dt>Twoja odpowiedź</dt><dd>${esc(fmtAnswers(p, a.answers))}</dd>
+          <dt>Poprawna odpowiedź</dt><dd><strong>${safe(p.answer)}</strong></dd>
+          <dt>Wynik</dt><dd>${a.correct ? 'poprawna' : 'błędna'}</dd>
+          <dt>Data</dt><dd>${esc(fmtDate(a.at))}</dd>
+          <dt>Typ zadania</dt><dd>${esc(typeLabel(p))}</dd>
+          <dt>Kategoria tematyczna</dt><dd>${esc(p.topic || TOPIC[p.taskId])}</dd>
+          <dt>Źródło</dt><dd>${esc(srcLabel(a))}</dd></dl>
+        ${marksHTML(p, k)}
+        <h3 style="margin-top:12px">Wcześniejsze próby tego zadania</h3>${timelineHTML(p, i)}
+        ${solveArea(p)}</div></details>`;
+  }).join('');
+}
+function viewHistory() {
+  const f = session.filters;
+  const opt = (v, t, cur) => `<option value="${v}" ${cur === v ? 'selected' : ''}>${t}</option>`;
+  return `<h1>Moje rozwiązane zadania</h1>
+    <p class="lead">Każda próba to osobny wpis. Najnowsze są na górze.</p>
+    <div class="filters" id="filters">
+      <label class="wide">Szukaj w treści<input type="search" id="f-q" value="${esc(f.q)}" placeholder="np. średnia, babcia, litr"></label>
+      <label>Od dnia<input type="date" id="f-from" value="${esc(f.from)}"></label>
+      <label>Do dnia<input type="date" id="f-to" value="${esc(f.to)}"></label>
+      <label>Typ zadania<select id="f-type"><option value="">wszystkie</option>${typeOptions()}</select></label>
+      <label>Wynik<select id="f-ok">${opt('', 'wszystkie', f.ok)}${opt('ok', 'poprawne', f.ok)}${opt('bad', 'błędne', f.ok)}</select></label>
+      <label>Moje oznaczenie<select id="f-cat">${opt('', 'wszystkie', f.cat)}${opt('star', 'gwiazdka', f.cat)}${opt('review', 'do powtórzenia', f.cat)}${opt('known', 'to umiem', f.cat)}</select></label>
+      <label>Źródło<select id="f-src">${opt('', 'wszystkie', f.src)}${opt('sheet', 'arkusz', f.src)}${opt('quick', 'szybka powtórka', f.src)}${opt('review', 'arkusz powtórzeniowy', f.src)}${opt('similar', 'podobne zadanie', f.src)}${opt('retry', 'ponowna próba', f.src)}</select></label>
+      <div class="wide"><button class="btn sm ghost" id="f-clear" type="button">Wyczyść filtry</button></div>
+    </div>
+    <div id="histList">${histListHTML()}</div>`;
+}
+
+/* ----- wykresy ----- */
+function barChart(items) {
+  if (!items.length) return '<p class="empty">Ukończ pierwszy arkusz, a pojawi się tu jego wynik.</p>';
+  const W = 560, H = 190, L = 34, B = 26, T = 14, n = items.length, bw = Math.min(40, (W - L - 10) / n - 8);
+  const y = v => T + (H - T - B) * (1 - v / 100);
+  let g = [0, 50, 100].map(v => `<line class="gl" x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v}%</text>`).join('');
+  items.forEach((it, i) => {
+    const x = L + 8 + i * ((W - L - 10) / n) + ((W - L - 10) / n - bw) / 2 - 4;
+    g += `<rect class="bar" x="${x}" y="${y(it.v)}" width="${bw}" height="${H - B - y(it.v)}" rx="3"/>
+      <text class="val" x="${x + bw / 2}" y="${y(it.v) - 4}" text-anchor="middle">${it.v}%</text>
+      <text x="${x + bw / 2}" y="${H - 8}" text-anchor="middle">${esc(it.l)}</text>`;
+  });
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Wyniki kolejnych arkuszy w procentach">${g}</svg>`;
+}
+function lineChart(pts) {
+  if (pts.length < 2) return '<p class="empty">Wykres pojawi się, gdy będziesz mieć wyniki z co najmniej dwóch dni.</p>';
+  const W = 560, H = 190, L = 34, R = 14, B = 26, T = 14, n = pts.length;
+  const x = i => L + (W - L - R) * (n === 1 ? .5 : i / (n - 1)), y = v => T + (H - T - B) * (1 - v / 100);
+  let g = [0, 50, 100].map(v => `<line class="gl" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v}%</text>`).join('');
+  g += `<polyline class="ln" points="${pts.map((p, i) => x(i) + ',' + y(p.v)).join(' ')}"/>`;
+  const every = Math.ceil(n / 6);
+  pts.forEach((p, i) => {
+    g += `<circle class="dot" cx="${x(i)}" cy="${y(p.v)}" r="3.5"/>`;
+    if (i % every === 0 || i === n - 1) g += `<text x="${x(i)}" y="${H - 8}" text-anchor="middle">${esc(p.l)}</text>`;
+  });
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Skuteczność w kolejnych dniach nauki">${g}</svg>`;
+}
+function viewProgress() {
+  const st = stats();
+  const shs = [...S.sheets.values()].filter(s => s.kind !== 'quick');
+  const done = shs.filter(s => s.completed);
+  const tile = (n, l) => `<div class="stat"><b>${n}</b><span>${l}</span></div>`;
+  const byDay = {};
+  S.problems.forEach(p => p.attempts.forEach(a => { const k = dayKey(a.at); (byDay[k] = byDay[k] || { ok: 0, n: 0 }); byDay[k].n++; if (a.correct) byDay[k].ok++; }));
+  const pts = Object.keys(byDay).sort().map(k => ({ v: pct(byDay[k].ok, byDay[k].n), l: new Date(k + 'T12:00:00').toLocaleDateString('pl-PL', { day: 'numeric', month: 'numeric' }) }));
+  const doneSorted = done.slice().sort((a, b) => (a.completedAt || 0) - (b.completedAt || 0)).slice(-12);
+  const bars = doneSorted.map(s => { const sc = sheetScore(s); return { v: pct(sc.ok, sc.total), l: (s.kind === 'review' ? 'P' : '') + s.num }; });
+  const byType = {};
+  S.problems.forEach(p => p.attempts.forEach(a => { const t = (byType[p.typeKey] = byType[p.typeKey] || { l: typeLabel(p), ok: 0, n: 0 }); t.n++; if (a.correct) t.ok++; }));
+  const types = Object.values(byType).filter(t => t.n >= 2).map(t => ({ ...t, r: t.ok / t.n })).sort((a, b) => b.r - a.r || b.n - a.n);
+  let best = [], worst = [];
+  if (types.length === 1) { if (types[0].r >= .5) best = [types[0]]; else worst = [types[0]]; }
+  else if (types.length > 1) { const k = Math.min(3, Math.floor(types.length / 2)); best = types.slice(0, k); worst = types.slice(-k).reverse(); }
+  const list = arr => arr.length ? `<ul class="bars">${arr.map(t => `<li><span>${esc(t.l)}</span><b>${Math.round(t.r * 100)}%</b><span class="tr"><i style="width:${Math.round(t.r * 100)}%"></i></span><span class="muted small" style="grid-column:1/-1">${t.ok} z ${t.n} prób poprawnie</span></li>`).join('')}</ul>` : '<p class="empty">Za mało danych. Typ musi mieć co najmniej 2 próby.</p>';
+  const sheetRows = shs.slice().sort((a, b) => b.createdAt - a.createdAt).map(s => {
+    const sc = sheetScore(s);
+    return `<li><span>${esc(sheetTitle(s))} <span class="muted small">· ${esc(fmtDate(s.createdAt))}</span></span>
+      ${s.completed ? `<a href="#raport-${s.id}">${sc.ok}/${sc.total} (${pct(sc.ok, sc.total)}%) · raport</a>` : `<a href="#arkusz-${s.id}">w trakcie · ${sc.answered}/${sc.total}</a>`}</li>`;
+  }).join('');
+  return `<h1>Moje postępy</h1>
+    <div class="stats">
+      ${tile(shs.length, 'Wygenerowane arkusze')}${tile(done.length, 'Ukończone arkusze')}${tile(st.solved, 'Rozwiązane zadania')}
+      ${tile(st.ok, 'Poprawne odpowiedzi')}${tile(st.bad, 'Błędne odpowiedzi')}${tile(st.att ? st.pct + '%' : '—', 'Poprawnych odpowiedzi')}
+      ${tile(st.review, 'Zadania do powtórzenia')}${tile(st.star, 'Zadania z gwiazdką')}${tile(st.known, 'Zadania „To umiem”')}
+    </div>
+    <h2>Wyniki arkuszy</h2><div class="panel">${barChart(bars)}<p class="muted small" style="margin:6px 0 0">P oznacza arkusz powtórzeniowy.</p></div>
+    <h2>Skuteczność w czasie</h2><div class="panel">${lineChart(pts)}</div>
+    <div class="cols"><div><h2>Idzie ci najlepiej</h2><div class="panel">${list(best)}</div></div>
+      <div><h2>Największa trudność</h2><div class="panel">${list(worst)}</div></div></div>
+    <h2>Moje arkusze</h2>
+    ${sheetRows ? `<ul class="tl panel" style="padding:6px 16px">${sheetRows.replace(/<li>/g, '<li style="justify-content:space-between">')}</ul>` : '<p class="empty">Nie masz jeszcze arkuszy.</p>'}`;
+}
+
+/* ============================  APLIKACJA  ============================ */
+let lastRoute = null, needsRefresh = false;
+const App = {
+  refresh() {
+    const a = document.activeElement;
+    if (a && a.tagName === 'INPUT' && $('#view').contains(a) && lastRoute !== null) { needsRefresh = true; return; }
+    render();
+  }
+};
+window.__zeszyt = { S, Persist, session };
+
+function route() {
+  const h = location.hash.slice(1) || 'start';
+  const m = h.match(/^(arkusz|raport)-([A-Za-z0-9]+)$/);
+  return m ? { name: m[1], id: m[2], h } : { name: h, h };
+}
+function render() {
+  const r = route();
+  const act = document.activeElement;
+  const fk = act && act.dataset && act.dataset.fk;
+  const y = window.scrollY;
+  let html;
+  if (r.name === 'arkusz') html = viewSheet(r.id);
+  else if (r.name === 'raport') html = viewReport(r.id);
+  else if (r.name === 'zapisane') html = viewSaved();
+  else if (r.name === 'historia') html = viewHistory();
+  else if (r.name === 'postepy') html = viewProgress();
+  else html = viewHome();
+  $('#view').innerHTML = html;
+  const navKey = r.name === 'arkusz' || r.name === 'raport' ? 'start' : (['zapisane', 'historia', 'postepy'].includes(r.name) ? r.name : 'start');
+  $$('#nav a').forEach(a => a.getAttribute('data-r') === navKey ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  const st = $('#status');
+  st.className = 'status ' + (S.mode === 'cloud' ? '' : S.mode === 'local' ? 'local' : 'load');
+  st.innerHTML = '<i></i><span>' + (S.mode === 'cloud' ? 'Zapisane na koncie' : S.mode === 'local' ? 'Tylko na tym urządzeniu' : 'Łączenie…') + '</span>';
+  if (lastRoute !== r.h) window.scrollTo(0, 0); else window.scrollTo(0, y);
+  lastRoute = r.h;
+  if (session.scrollTo) { const el = document.getElementById('c-' + session.scrollTo); if (el) el.scrollIntoView({ block: 'center' }); session.scrollTo = null; }
+  if (fk) { const el = document.querySelector('[data-fk="' + fk + '"]'); if (el) el.focus({ preventScroll: true }); }
+}
+
+/* ---- akcje ---- */
+function readVals(el) { return $$('input', el).map(i => i.value); }
+function doCheck(pid, ctx, el) {
+  const p = P(pid); if (!p) return;
+  const vals = readVals(el);
+  const ev = evalAnswers(p, vals);
+  const msg = $('.hintmsg', el);
+  if (ev.anyEmpty) { msg.textContent = 'Uzupełnij wszystkie pola, zanim sprawdzisz odpowiedź.'; return; }
+  msg.textContent = '';
+  session.drafts[dkey(ctx, pid)] = vals;
+  const last = lastAttempt(p, ctx);
+  if (!(last && sameVals(last.answers, vals))) {
+    const sh = ctx.sheetId && SH(ctx.sheetId);
+    const at = { at: Date.now(), answers: vals, correct: ev.correct, src: srcOf(p, ctx), sheetId: ctx.sheetId || null, sheetNum: sh ? sh.num : null };
+    p.attempts.push(at);
+    if (ctx.kind === 'retry') session.last[pid] = at;
+    saveP(p);
+    if (sh) { sh.drafts = sh.drafts || {}; sh.drafts[pid] = vals; saveSh(sh); }
+  }
+  render();
+}
+function doSimilar(pid, ctx) {
+  const src = P(pid); if (!src) return;
+  const np = addProblem(makeProblem(src.taskId, src.variant, src.id));
+  if (ctx.sheetId) {
+    const sh = SH(ctx.sheetId), i = sh.items.indexOf(pid);
+    sh.items.splice(i < 0 ? sh.items.length : i + 1, 0, np.id); saveSh(sh);
+  } else {
+    (session.below[pid] = session.below[pid] || []).unshift(np.id);
+    session.similarMade.add(np.id);
+  }
+  session.scrollTo = np.id; render();
+}
+function doSummarize(id, force) {
+  const sh = SH(id); if (!sh) return;
+  const sc = sheetScore(sh);
+  if (sc.answered < sc.total && !force) { session.confirm.add(id); render(); return; }
+  session.confirm.delete(id);
+  sh.completed = true; sh.completedAt = Date.now(); saveSh(sh);
+  location.hash = 'raport-' + id;
+}
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-act]');
+  if (!t || t.disabled) return;
+  const act = t.dataset.act, pid = t.dataset.p;
+  if (act === 'gen-sheet') { session.homeMsg = ''; location.hash = 'arkusz-' + genSheet().id; }
+  else if (act === 'gen-quick') { session.homeMsg = ''; location.hash = 'arkusz-' + genQuick().id; }
+  else if (act === 'gen-review') {
+    const sh = genReview();
+    if (!sh) { session.homeMsg = 'Nie masz jeszcze zadań do powtórki. Rozwiąż najpierw arkusz albo szybką powtórkę i oznacz trudne zadania.'; if (route().name !== 'start') location.hash = 'start'; else render(); }
+    else { session.homeMsg = ''; location.hash = 'arkusz-' + sh.id; }
+  }
+  else if (act === 'star') { const p = P(pid); p.star = !p.star; saveP(p); render(); }
+  else if (act === 'status') { const p = P(pid); p.status = p.status === t.dataset.v ? '' : t.dataset.v; saveP(p); render(); }
+  else if (act === 'check') doCheck(pid, parseCtx(t.dataset.c), t.closest('.card'));
+  else if (act === 'hint') { session.hints.add(pid); render(); }
+  else if (act === 'similar') doSimilar(pid, parseCtx(t.dataset.c));
+  else if (act === 'summarize') doSummarize(t.dataset.s, false);
+  else if (act === 'summarize-force') doSummarize(t.dataset.s, true);
+  else if (act === 'summarize-cancel') { session.confirm.delete(t.dataset.s); render(); }
+  else if (act === 'toggle-solve') { session.solve.has(pid) ? session.solve.delete(pid) : session.solve.add(pid); render(); }
+  else if (act === 'pill') { const el = document.getElementById('c-' + pid); if (el) el.scrollIntoView({ block: 'start' }); }
+  else if (act === 'goto-card') { session.scrollTo = pid; }
+});
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return;
+  const card = e.target.closest('.card[data-p]');
+  if (card) { e.preventDefault(); doCheck(card.dataset.p, parseCtx(card.dataset.c), card); }
+});
+document.addEventListener('input', e => {
+  const inp = e.target;
+  if (inp.tagName !== 'INPUT') return;
+  const card = inp.closest('.card[data-p]');
+  if (card) {
+    inp.classList.remove('ok', 'no');
+    const ctx = parseCtx(card.dataset.c);
+    session.drafts[dkey(ctx, card.dataset.p)] = readVals(card);
+    const r = $('.res', card); if (r) r.hidden = true;
+    $('.hintmsg', card).textContent = '';
+    return;
+  }
+  const f = session.filters;
+  const map = { 'f-q': 'q', 'f-from': 'from', 'f-to': 'to', 'f-type': 'type', 'f-ok': 'ok', 'f-cat': 'cat', 'f-src': 'src' };
+  if (map[inp.id]) { f[map[inp.id]] = inp.value; $('#histList').innerHTML = histListHTML(); }
+});
+document.addEventListener('change', e => {
+  const t = e.target;
+  const card = t.closest && t.closest('.card[data-p]');
+  if (card && t.tagName === 'INPUT') {                 /* zapis szkicu odpowiedzi w arkuszu */
+    const ctx = parseCtx(card.dataset.c);
+    const sh = ctx.sheetId && SH(ctx.sheetId);
+    if (sh) { sh.drafts = sh.drafts || {}; sh.drafts[card.dataset.p] = readVals(card); saveSh(sh); }
+    return;
+  }
+  const map = { 'f-type': 'type', 'f-ok': 'ok', 'f-cat': 'cat', 'f-src': 'src', 'f-from': 'from', 'f-to': 'to' };
+  if (map[t.id]) { session.filters[map[t.id]] = t.value; $('#histList').innerHTML = histListHTML(); }
+});
+document.addEventListener('click', e => {
+  if (e.target.id === 'f-clear') {
+    session.filters = { from: '', to: '', type: '', ok: '', cat: '', src: '', q: '' }; render();
+  }
+});
+document.addEventListener('toggle', e => {
+  const d = e.target;
+  if (d.tagName === 'DETAILS' && d.dataset.k) d.open ? session.open.add(d.dataset.k) : session.open.delete(d.dataset.k);
+}, true);
+document.addEventListener('focusout', () => {
+  if (!needsRefresh) return;
+  setTimeout(() => { const a = document.activeElement; if (!(a && a.tagName === 'INPUT')) { needsRefresh = false; render(); } }, 0);
+});
+window.addEventListener('hashchange', () => { needsRefresh = false; render(); });
+
+init();
+})();
+</script>
